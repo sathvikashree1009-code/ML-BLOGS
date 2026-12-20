@@ -1,46 +1,108 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import AuthShell from '../components/AuthShell';
+import PasswordInput from '../components/PasswordInput';
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState({ email: '', password: '' });
+  const location = useLocation();
+  const [form, setForm] = useState({ identifier: '', password: '' });
+  const [remember, setRemember] = useState(true);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
+  const notice = location.state?.message;
 
   const submit = async (e) => {
     e.preventDefault();
-    setLoading(true);
     setErr('');
+    const identifier = form.identifier.trim();
+    if (!identifier) return setErr('Please enter your email address or username.');
+    if (!form.password) return setErr('Please enter your password.');
+    setLoading(true);
     try {
-      await login(form.email, form.password);
-      navigate('/');
-    } catch (e) {
-      setErr(e.response?.data?.message || 'Login failed');
+      await login(identifier, form.password, remember);
+      navigate('/', { replace: true });
+    } catch (error) {
+      const data = error.response?.data;
+      if (data?.code === 'EMAIL_NOT_VERIFIED') {
+        navigate(`/verify-otp?email=${encodeURIComponent(data.email || identifier)}`, {
+          state: { email: data.email || identifier, notice: 'unverified' },
+        });
+        return;
+      }
+      if (error.response) setErr(data?.message || 'Login failed. Please try again.');
+      else setErr('Cannot reach the server. Please check your connection and try again.');
     } finally {
       setLoading(false);
     }
   };
 
-  const inputCls = "w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition";
-
   return (
-    <div className="max-w-md mx-auto mt-10">
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-8 shadow-sm">
-        <h1 className="text-2xl font-bold tracking-tight mb-1">Welcome back</h1>
-        <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Log in to your account to continue.</p>
-        {err && <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm">{err}</div>}
-        <form onSubmit={submit} className="space-y-4">
-          <input className={inputCls} placeholder="Email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required />
-          <input className={inputCls} placeholder="Password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-          <button disabled={loading} className="w-full bg-blue-500 text-white py-2.5 rounded-lg font-medium hover:bg-blue-600 transition disabled:opacity-50">
-            {loading ? 'Logging in...' : 'Login'}
-          </button>
-        </form>
-        <p className="mt-3 text-sm text-center"><Link to="/forgot-password" className="text-blue-600 dark:text-blue-400 hover:underline">Forgot password?</Link></p>
-        <p className="mt-5 text-sm text-gray-500 dark:text-gray-400 text-center">No account? <Link to="/register" className="text-blue-600 dark:text-blue-400 font-medium hover:underline">Create one</Link></p>
-      </div>
-    </div>
+    <AuthShell
+      title="Welcome back"
+      subtitle="Log in to continue writing, reading and building with ML Blogs."
+      footer={
+        <>
+          New to ML Blogs?{' '}
+          <Link to="/register" className="link">Create an account</Link>
+        </>
+      }
+    >
+      {notice && <div className="alert-success mb-5">{notice}</div>}
+      {err && <div className="alert-error mb-5" role="alert">{err}</div>}
+
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <div>
+          <label htmlFor="login-identifier" className="label">Email or username</label>
+          <input
+            id="login-identifier"
+            className="input"
+            placeholder="you@example.com or username"
+            autoComplete="username"
+            value={form.identifier}
+            onChange={(e) => setForm({ ...form, identifier: e.target.value })}
+            required
+          />
+        </div>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="login-password" className="label !mb-0">Password</label>
+            <Link to="/forgot-password" className="text-xs font-semibold text-wine-700 hover:underline dark:text-blush-300">
+              Forgot password?
+            </Link>
+          </div>
+          <PasswordInput
+            id="login-password"
+            placeholder="Enter your password"
+            autoComplete="current-password"
+            value={form.password}
+            onChange={(e) => setForm({ ...form, password: e.target.value })}
+            required
+          />
+        </div>
+
+        <label className="flex cursor-pointer select-none items-center gap-2.5 text-sm text-gray-600 dark:text-gray-400">
+          <input
+            type="checkbox"
+            checked={remember}
+            onChange={(e) => setRemember(e.target.checked)}
+            className="h-4 w-4 rounded border-gray-300"
+          />
+          Remember me on this device
+        </label>
+
+        <button type="submit" disabled={loading} className="btn-primary w-full !py-3">
+          {loading ? (
+            <>
+              <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+              Logging in...
+            </>
+          ) : 'Login'}
+        </button>
+      </form>
+    </AuthShell>
   );
 }

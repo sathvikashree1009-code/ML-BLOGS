@@ -3,33 +3,60 @@ import { Link } from 'react-router-dom';
 import { readingTime } from '../utils';
 
 export default function BlogCard({ blog }) {
+  const author = blog.author || {};
+  const authorName = author.name || 'Unknown';
   return (
-    <article className="group bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-5 hover:border-blue-500/60 hover:shadow-lg hover:shadow-blue-500/5 transition-all duration-200">
-      <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400 mb-3 flex-wrap">
-        {blog.author?.username ? (
-          <Link to={`/u/${blog.author.username}`} className="font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400">{blog.author?.name || 'Unknown'}</Link>
-        ) : (
-          <span className="font-medium text-gray-700 dark:text-gray-300">{blog.author?.name || 'Unknown'}</span>
-        )}
-        <span>·</span>
-        <span>{new Date(blog.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+    <article className="card card-hover group flex h-full flex-col p-5 sm:p-6">
+      <div className="mb-4 flex items-center gap-2.5 text-xs text-gray-500 dark:text-gray-400">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blush-100 text-xs font-bold text-wine-800 dark:bg-wine-950 dark:text-blush-200">
+          {authorName.charAt(0).toUpperCase()}
+        </span>
+        <div className="min-w-0">
+          {author.username ? (
+            <Link
+              to={`/u/${author.username}`}
+              className="block truncate font-semibold text-charcoal transition-colors hover:text-wine-700 dark:text-gray-100 dark:hover:text-blush-300"
+            >
+              {authorName}
+            </Link>
+          ) : (
+            <span className="block truncate font-semibold text-charcoal dark:text-gray-100">{authorName}</span>
+          )}
+          <span className="block text-[11px] text-gray-500 dark:text-gray-400">
+            {new Date(blog.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
+          </span>
+        </div>
       </div>
-      <Link to={`/blog/${blog._id}`}>
-        <h2 className="text-lg font-semibold leading-snug group-hover:text-blue-600 dark:group-hover:text-blue-400 transition">{blog.title}</h2>
+
+      <Link to={`/blog/${blog._id}`} className="block">
+        <h2 className="font-display text-xl font-bold leading-snug tracking-tight text-charcoal transition-colors group-hover:text-wine-700 dark:text-ivory dark:group-hover:text-blush-200">
+          {blog.title}
+        </h2>
       </Link>
-      <p className="text-gray-600 dark:text-gray-400 mt-2 text-sm line-clamp-3 leading-relaxed">{blog.excerpt}</p>
+
+      <p className="mt-2.5 line-clamp-3 flex-1 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+        {blog.excerpt || 'Read the full post on ML Blogs.'}
+      </p>
+
       {blog.tags?.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 mt-3">
+        <div className="mt-4 flex flex-wrap gap-1.5">
           {blog.tags.slice(0, 4).map((t) => (
-            <span key={t} className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800 rounded-md text-xs text-blue-600 dark:text-blue-400">#{t}</span>
+            <span key={t} className="rounded-full bg-blush-50 px-2.5 py-0.5 text-[11px] font-semibold text-wine-700 dark:bg-wine-950/60 dark:text-blush-200">
+              #{t}
+            </span>
           ))}
         </div>
       )}
-      <div className="mt-4 pt-3 border-t border-gray-100 dark:border-gray-800 text-xs text-gray-500 dark:text-gray-500 flex gap-4 flex-wrap">
-        <span>{readingTime(blog.content)}</span>
-        <span>👁 {blog.views}</span>
-        <span>❤ {blog.likes?.length || 0}</span>
-        {blog.vulnReport?.count > 0 && <span className="text-red-500">🛡 {blog.vulnReport.count}</span>}
+
+      <div className="mt-5 flex items-center gap-4 border-t border-gray-100 pt-3.5 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-400">
+        <span className="inline-flex items-center gap-1">{readingTime(blog.content)}</span>
+        <span className="inline-flex items-center gap-1">👁 {blog.views || 0}</span>
+        <span className="inline-flex items-center gap-1">❤ {blog.likes?.length || 0}</span>
+        {blog.vulnReport?.count > 0 && (
+          <span className="ml-auto inline-flex items-center gap-1 font-semibold text-red-600 dark:text-red-400">
+            🛡 {blog.vulnReport.count}
+          </span>
+        )}
       </div>
     </article>
   );

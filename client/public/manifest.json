@@ -1,11 +1,11 @@
 {
-  "name": "ML Blogs",
+  "name": "ML Blogs — ML-Powered Blogging for Developers",
   "short_name": "MLBlogs",
-  "description": "ML-based blogging platform for developers",
+  "description": "ML-based blogging platform for developers and hackers",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#10b981",
+  "background_color": "#FAF7F5",
+  "theme_color": "#722F45",
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]

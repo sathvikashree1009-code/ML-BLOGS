@@ -1,10 +1,16 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#10b981"/>
-      <stop offset="100%" stop-color="#059669"/>
+    <linearGradient id="wine" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8A3A52"/>
+      <stop offset="100%" stop-color="#5A2438"/>
+    </linearGradient>
+    <linearGradient id="blush" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F9D9D9"/>
+      <stop offset="100%" stop-color="#F4C2C2"/>
     </linearGradient>
   </defs>
-  <rect width="512" height="512" rx="96" fill="#0f172a"/>
-  <text x="256" y="360" font-family="Inter, system-ui, sans-serif" font-size="320" font-weight="700" fill="url(#g)" text-anchor="middle">M</text>
+  <rect width="512" height="512" rx="112" fill="url(#wine)"/>
+  <circle cx="398" cy="114" r="34" fill="#4CBB17"/>
+  <circle cx="398" cy="114" r="14" fill="#FAF7F5"/>
+  <text x="256" y="350" font-family="Georgia, 'Times New Roman', serif" font-size="300" font-weight="700" fill="url(#blush)" text-anchor="middle">M</text>
 </svg>

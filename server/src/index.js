@@ -26,8 +26,29 @@ const runRoutes = require('./routes/runRoutes');
 connectDB();
 
 const app = express();
-app.use(helmet());
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5173', credentials: true }));
+app.set('trust proxy', 1);
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+
+// CLIENT_URL may be a comma-separated list (e.g. production + Vercel preview URLs).
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean);
+['http://localhost:5173', 'http://127.0.0.1:5173'].forEach((o) => {
+  if (!allowedOrigins.includes(o)) allowedOrigins.push(o);
+});
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // No Origin header = same-origin / curl / server-to-server requests.
+      if (!origin) return callback(null, true);
+      const normalized = origin.replace(/\/$/, '');
+      return callback(null, allowedOrigins.includes(normalized) || allowedOrigins.includes('*'));
+    },
+    credentials: true,
+  })
+);
 app.use(express.json({ limit: '10mb' }));
 app.use(morgan('dev'));
 

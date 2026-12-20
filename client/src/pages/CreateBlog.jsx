@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../api';
 
+const API_ORIGIN = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
+
 export default function CreateBlog() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ title: '', content: '', tags: '', coverImage: '', status: 'published', scheduledFor: '' });
@@ -17,17 +19,20 @@ export default function CreateBlog() {
   const [err, setErr] = useState('');
   const [saving, setSaving] = useState(false);
 
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
   const uploadCover = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
+    setErr('');
     try {
       const fd = new FormData();
       fd.append('image', file);
       const { data } = await api.post('/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
-      setForm((f) => ({ ...f, coverImage: `http://localhost:5000${data.url}` }));
-    } catch (err) {
-      setErr(err.response?.data?.message || 'Upload failed');
+      setForm((f) => ({ ...f, coverImage: `${API_ORIGIN}${data.url}` }));
+    } catch (error) {
+      setErr(error.response?.data?.message || 'Upload failed');
     } finally {
       setUploading(false);
     }
@@ -36,36 +41,39 @@ export default function CreateBlog() {
   const aiAssist = async (task) => {
     setAiLoading(true);
     setAiResult('');
+    setErr('');
     try {
       const { data } = await api.post('/ai/assist', { content: form.content, task });
       setAiResult(data.result);
       if (task === 'tags' && data.result) {
         setForm((f) => ({ ...f, tags: data.result }));
       }
-    } catch (e) {
-      setErr(e.response?.data?.message || 'AI assist failed');
+    } catch (error) {
+      setErr(error.response?.data?.message || 'AI assist failed');
     } finally {
       setAiLoading(false);
     }
   };
 
   const checkDuplicate = async () => {
+    setErr('');
     try {
       const { data } = await api.post('/ai/check-duplicate', { title: form.title, content: form.content });
       setDupResult(data);
-    } catch (e) {
-      setErr(e.response?.data?.message || 'Duplicate check failed');
+    } catch (error) {
+      setErr(error.response?.data?.message || 'Duplicate check failed');
     }
   };
 
   const resolveRepo = async () => {
     if (!repoUrl.trim()) return;
     setResolving(true);
+    setErr('');
     try {
       const { data } = await api.get('/github/repo', { params: { url: repoUrl } });
       setRepo(data.repo);
-    } catch (e) {
-      setErr(e.response?.data?.message || 'Could not resolve repo');
+    } catch (error) {
+      setErr(error.response?.data?.message || 'Could not resolve repo');
       setRepo(null);
     } finally {
       setResolving(false);
@@ -74,11 +82,12 @@ export default function CreateBlog() {
 
   const scanCode = async () => {
     setScanning(true);
+    setErr('');
     try {
       const { data } = await api.post('/vuln/scan', { markdown: form.content });
       setScanResult(data);
-    } catch (e) {
-      setErr(e.response?.data?.message || 'Scan failed');
+    } catch (error) {
+      setErr(error.response?.data?.message || 'Scan failed');
     } finally {
       setScanning(false);
     }
@@ -100,93 +109,207 @@ export default function CreateBlog() {
       };
       const { data } = await api.post('/blogs', payload);
       navigate(`/blog/${data.blog._id}`);
-    } catch (e) {
-      setErr(e.response?.data?.message || 'Failed to create blog');
+    } catch (error) {
+      setErr(error.response?.data?.message || 'Failed to create blog');
     } finally {
       setSaving(false);
     }
   };
 
-  const inputCls = "w-full bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition";
-
   return (
-    <div className="max-w-3xl mx-auto">
-      <h1 className="text-2xl sm:text-3xl font-bold tracking-tight mb-6">Write a new post</h1>
-      {err && <div className="mb-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-sm">{err}</div>}
-      <form onSubmit={submit} className="space-y-5">
-        <input className={inputCls} placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
-        <div className="flex gap-2 items-center">
-          <input className={`flex-1 ${inputCls}`} placeholder="Cover image URL (optional)" value={form.coverImage} onChange={(e) => setForm({ ...form, coverImage: e.target.value })} />
-          <label className="px-4 py-2.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-medium transition cursor-pointer">
-            {uploading ? 'Uploading...' : '📁 Upload'}
-            <input type="file" accept="image/*" onChange={uploadCover} className="hidden" disabled={uploading} />
-          </label>
+    <div className="mx-auto max-w-3xl">
+      <header className="mb-7">
+        <span className="text-xs font-semibold uppercase tracking-[0.18em] text-wine-700 dark:text-blush-300">Editor</span>
+        <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-charcoal dark:text-ivory sm:text-4xl">
+          Write a new post
+        </h1>
+        <p className="mt-1.5 text-sm text-gray-500 dark:text-gray-400">
+          Use Markdown, attach a GitHub repo and let ML check your content before you publish.
+        </p>
+      </header>
+
+      {err && <div className="alert-error mb-5" role="alert">{err}</div>}
+
+      <form onSubmit={submit} className="card space-y-6 p-6 sm:p-8">
+        <div>
+          <label htmlFor="cb-title" className="label">Title</label>
+          <input
+            id="cb-title"
+            className="input !py-3 font-display !text-2xl font-bold"
+            placeholder="Give your post a compelling title"
+            value={form.title}
+            onChange={set('title')}
+            required
+          />
         </div>
-        {form.coverImage && <img src={form.coverImage} alt="cover preview" className="rounded-lg max-h-48 object-cover" />}
-        <input className={inputCls} placeholder="Tags (comma separated)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} />
-        <div className="flex gap-2">
-          <input className={`flex-1 ${inputCls}`} placeholder="GitHub repo URL (optional)" value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} />
-          <button type="button" onClick={resolveRepo} disabled={resolving} className="px-4 py-2.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-medium transition disabled:opacity-50">
-            {resolving ? '...' : 'Attach'}
-          </button>
-        </div>
-        {repo && (
-          <div className="p-4 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg text-sm">
-            <div className="font-semibold text-blue-600 dark:text-blue-400">{repo.name}</div>
-            <div className="text-gray-600 dark:text-gray-400 mt-0.5">{repo.description}</div>
-            <div className="text-xs text-gray-500 mt-1.5">⭐ {repo.stars} · {repo.language} · forks {repo.forks}</div>
+
+        <div>
+          <label htmlFor="cb-cover" className="label">Cover image</label>
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              id="cb-cover"
+              className="input flex-1"
+              placeholder="Paste an image URL (optional)"
+              value={form.coverImage}
+              onChange={set('coverImage')}
+            />
+            <label className={`btn-outline cursor-pointer whitespace-nowrap ${uploading ? 'opacity-60' : ''}`}>
+              {uploading ? 'Uploading...' : '📁 Upload image'}
+              <input type="file" accept="image/*" onChange={uploadCover} className="hidden" disabled={uploading} />
+            </label>
           </div>
-        )}
-        <textarea className={`${inputCls} font-mono text-sm`} rows={18} placeholder="Write your blog in Markdown... Use ``` for code blocks." value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} required />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-gray-500 dark:text-gray-400 font-medium">AI assist:</span>
-          {['outline', 'summary', 'tags'].map((t) => (
-            <button key={t} type="button" onClick={() => aiAssist(t)} disabled={aiLoading || !form.content} className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs font-medium transition disabled:opacity-50 capitalize">
-              {aiLoading ? '...' : t}
-            </button>
-          ))}
-          <button type="button" onClick={checkDuplicate} disabled={!form.title || !form.content} className="px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-xs font-medium transition disabled:opacity-50">
-            Check duplicates
-          </button>
+          {form.coverImage && (
+            <img src={form.coverImage} alt="Cover preview" className="mt-3 max-h-52 w-full rounded-2xl border border-gray-200 object-cover dark:border-gray-800" />
+          )}
         </div>
-        {aiResult && (
-          <div className="bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg p-3 text-sm whitespace-pre-wrap">{aiResult}</div>
-        )}
-        {dupResult && (
-          <div className={`text-sm p-3 rounded-lg border ${dupResult.duplicate ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300' : 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300'}`}>
-            {dupResult.duplicate ? `Possible duplicate (${dupResult.score}% similar): ${dupResult.similarBlog?.title}` : `No duplicates found (best match ${dupResult.score}%).`}
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="cb-tags" className="label">Tags</label>
+            <input
+              id="cb-tags"
+              className="input"
+              placeholder="security, nodejs, ml"
+              value={form.tags}
+              onChange={set('tags')}
+            />
+            <p className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">Comma separated. Used for recommendations and discovery.</p>
           </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={scanCode} disabled={scanning} className="px-4 py-2 rounded-lg bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-sm font-medium transition disabled:opacity-50">
-            {scanning ? 'Scanning...' : '🛡️ Scan code'}
-          </button>
-          {scanResult && (
-            <span className={`text-sm font-medium ${scanResult.vulnerable ? 'text-red-600 dark:text-red-400' : 'text-blue-600 dark:text-blue-400'}`}>
-              {scanResult.vulnerable ? `${scanResult.count} issue(s) (risk ${scanResult.riskScore})` : 'No vulnerabilities detected'}
-            </span>
-          )}
-          <select className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-sm" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-            <option value="published">Published</option>
-            <option value="draft">Draft</option>
-            <option value="scheduled">Scheduled</option>
-          </select>
-          {form.status === 'scheduled' && (
-            <input type="datetime-local" className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg px-3 py-2 text-sm" value={form.scheduledFor || ''} onChange={(e) => setForm({ ...form, scheduledFor: e.target.value })} required />
-          )}
-          <button type="submit" disabled={saving} className="ml-auto bg-blue-500 text-white px-6 py-2.5 rounded-lg font-medium hover:bg-blue-600 transition disabled:opacity-50">
-            {saving ? 'Publishing...' : 'Publish'}
-          </button>
+
+          <div>
+            <label htmlFor="cb-repo" className="label">GitHub repository</label>
+            <div className="flex gap-2">
+              <input
+                id="cb-repo"
+                className="input flex-1"
+                placeholder="https://github.com/user/repo"
+                value={repoUrl}
+                onChange={(e) => setRepoUrl(e.target.value)}
+              />
+              <button type="button" onClick={resolveRepo} disabled={resolving} className="btn-outline whitespace-nowrap !px-4">
+                {resolving ? '...' : 'Attach'}
+              </button>
+            </div>
+            {repo && (
+              <div className="mt-3 rounded-xl border border-blush-200 bg-blush-50 p-3.5 text-sm dark:border-wine-900 dark:bg-wine-950/40">
+                <div className="font-semibold text-wine-800 dark:text-blush-200">{repo.name}</div>
+                {repo.description && <div className="mt-0.5 text-xs text-gray-600 dark:text-gray-400">{repo.description}</div>}
+                <div className="mt-1.5 text-xs text-gray-500 dark:text-gray-400">
+                  ⭐ {repo.stars} · {repo.language || 'Unknown'} · 🍴 {repo.forks}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        {scanResult && scanResult.vulnerable && (
-          <ul className="text-xs space-y-1.5 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-lg p-3">
-            {scanResult.findings.map((f, i) => (
-              <li key={i} className="text-gray-700 dark:text-gray-300">
-                <span className="text-red-600 dark:text-red-400 font-medium">{f.severity}</span> {f.type} (line {f.line}) — {f.recommendation}
-              </li>
+
+        <div>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label htmlFor="cb-content" className="label !mb-0">Content (Markdown)</label>
+            <span className="font-mono text-[11px] text-gray-400">```code blocks```</span>
+          </div>
+          <textarea
+            id="cb-content"
+            className="input min-h-[22rem] font-mono text-sm leading-relaxed"
+            rows={18}
+            placeholder={'Write your blog in Markdown...\n\n## A heading\n\nSome explanation with `inline code`.\n\n```js\nconsole.log("hello");\n```'}
+            value={form.content}
+            onChange={set('content')}
+            required
+          />
+        </div>
+
+        {/* AI tools */}
+        <div className="rounded-2xl border border-gray-100 bg-ivory p-4 dark:border-gray-800 dark:bg-gray-950/50">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">AI assist</span>
+            {['outline', 'summary', 'tags'].map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => aiAssist(t)}
+                disabled={aiLoading || !form.content}
+                className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold capitalize text-gray-700 transition-colors hover:border-blush-300 hover:text-wine-800 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:text-blush-200"
+              >
+                {aiLoading ? '...' : t}
+              </button>
             ))}
-          </ul>
-        )}
+            <button
+              type="button"
+              onClick={checkDuplicate}
+              disabled={!form.title || !form.content}
+              className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-700 transition-colors hover:border-blush-300 hover:text-wine-800 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:text-blush-200"
+            >
+              Check duplicates
+            </button>
+            <button
+              type="button"
+              onClick={scanCode}
+              disabled={scanning}
+              className="ml-auto rounded-lg bg-wine-800 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-wine-900 disabled:opacity-50"
+            >
+              {scanning ? 'Scanning...' : '🛡️ Scan code'}
+            </button>
+          </div>
+
+          {aiResult && (
+            <div className="mt-3 whitespace-pre-wrap rounded-xl border border-gray-200 bg-white p-3.5 text-sm leading-relaxed text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300">
+              {aiResult}
+            </div>
+          )}
+          {dupResult && (
+            <div className={`mt-3 rounded-xl border px-3.5 py-3 text-sm ${dupResult.duplicate ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300' : 'border-kelly-200 bg-kelly-50 text-kelly-800 dark:border-kelly-800 dark:bg-kelly-950/30 dark:text-kelly-300'}`}>
+              {dupResult.duplicate
+                ? `Possible duplicate (${dupResult.score}% similar): ${dupResult.similarBlog?.title || ''}`
+                : `No duplicates found (best match ${dupResult.score}%).`}
+            </div>
+          )}
+          {scanResult && (
+            <div className={`mt-3 text-sm font-medium ${scanResult.vulnerable ? 'text-red-600 dark:text-red-400' : 'text-kelly-700 dark:text-kelly-300'}`}>
+              {scanResult.vulnerable
+                ? `${scanResult.count} issue(s) found · risk score ${scanResult.riskScore}`
+                : 'No vulnerabilities detected in your code blocks.'}
+            </div>
+          )}
+          {scanResult?.vulnerable && (
+            <ul className="mt-2.5 space-y-1.5 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs dark:border-red-900 dark:bg-red-950/30">
+              {scanResult.findings.map((f, i) => (
+                <li key={i} className="text-gray-700 dark:text-gray-300">
+                  <span className="font-semibold text-red-600 dark:text-red-400">{f.severity}</span> · {f.type} (line {f.line}) — {f.recommendation}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        {/* Publish bar */}
+        <div className="flex flex-col gap-3 border-t border-gray-100 pt-5 dark:border-gray-800 sm:flex-row sm:items-center">
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="cb-status" className="label !mb-0">Status</label>
+            <select id="cb-status" className="input !w-auto !py-2" value={form.status} onChange={set('status')}>
+              <option value="published">Published</option>
+              <option value="draft">Draft</option>
+              <option value="scheduled">Scheduled</option>
+            </select>
+            {form.status === 'scheduled' && (
+              <input
+                type="datetime-local"
+                aria-label="Schedule date and time"
+                className="input !w-auto !py-2"
+                value={form.scheduledFor || ''}
+                onChange={set('scheduledFor')}
+                required
+              />
+            )}
+          </div>
+          <button type="submit" disabled={saving} className="btn-primary sm:ml-auto !px-7">
+            {saving ? (
+              <>
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                Publishing...
+              </>
+            ) : form.status === 'draft' ? 'Save draft' : form.status === 'scheduled' ? 'Schedule post' : 'Publish post'}
+          </button>
+        </div>
       </form>
     </div>
   );
